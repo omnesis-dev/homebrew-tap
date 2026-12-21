@@ -1,0 +1,69 @@
+name: Verify public macOS installer
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel]
+        method: [brew, npm]
+    env:
+      METHOD: ${{ matrix.method }}
+      HOMEBREW_NO_ANALYTICS: "1"
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      OMNESIS_RUNTIME_MODE: development
+      OMNESIS_TELEMETRY: "off"
+      OMNESIS_E2E_DISABLE_DEFAULT_RELAY: "1"
+      OMNESIS_E2E_DISABLE_RELEASE_CHECK: "1"
+      OMNESIS_E2E_DISABLE_ICON_FETCH: "1"
+      OMNESIS_CLOUD_RELAY_CERTIFICATE_MONITOR_ENABLED: "0"
+      OMNESIS_LOCAL_MCP_PORT: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Match public installer to the release in the tap
+        run: |
+          version=$(sed -n 's/^  version "\([0-9.]*\)"$/\1/p' Formula/omnesis.rb)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          curl -fsSL --max-time 90 https://omnesis.dev/install.sh -o install.sh
+          curl -fsSL --max-time 90 "https://raw.githubusercontent.com/omnesis-dev/Omnesis/v$version/website/install.sh" | cmp - install.sh
+          shasum -a 256 install.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        if: matrix.method == 'npm'
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Install from a clean account and start both services
+        run: |
+          umask 077
+          ! command -v omnesis || exit 1
+          test ! -e "$HOME/.config/omnesis"
+          if brew tap | grep -qx omnesis-dev/tap; then exit 1; fi
+          for key in OMNESIS_TELEMETRY OMNESIS_RUNTIME_MODE OMNESIS_E2E_DISABLE_DEFAULT_RELAY OMNESIS_E2E_DISABLE_RELEASE_CHECK OMNESIS_E2E_DISABLE_ICON_FETCH OMNESIS_CLOUD_RELAY_CERTIFICATE_MONITOR_ENABLED OMNESIS_LOCAL_MCP_PORT; do
+            launchctl setenv "$key" "${!key}"
+          done
+          openssl rand -hex 32 > "$RUNNER_TEMP/pass"
+          sh -s -- --method "$METHOD" --port 18775 --no-model --no-prompt --keyring-passphrase-file "$RUNNER_TEMP/pass" <install.sh >"$RUNNER_TEMP/setup.log" 2>&1
+          if [[ "$METHOD" == npm ]]; then echo "$(npm prefix -g)/bin" >> "$GITHUB_PATH"; fi
+      - name: Verify running gateway, paired collector and indexed note
+        run: |
+          omnesis --version | grep -F "$VERSION"
+          for i in {1..60}; do
+            if omnesis devices list --json | jq -e '[.items[] | select(.kind=="collector" and .online)] | length == 1'; then break; fi
+            sleep 2
+          done
+          omnesis devices list --json | jq -e '[.items[] | select(.kind=="collector" and .online)] | length == 1'
+          mkdir -p "$HOME/Vault/.obsidian"
+          echo 'A bramblequartz notebook.' > "$HOME/Vault/Orchid.md"
+          omnesis sources add obsidian --set "vaultPath=$HOME/Vault" >"$RUNNER_TEMP/add.log" 2>&1
+          for i in {1..60}; do
+            if omnesis search bramblequartz --json | jq -e '[.results[].title] == ["Orchid"]'; then exit 0; fi
+            sleep 2
+          done
+          exit 1
