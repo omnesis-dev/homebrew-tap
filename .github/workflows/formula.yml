@@ -1,0 +1,63 @@
+name: Install released formula
+on:
+  pull_request:
+    paths:
+      - Formula/omnesis.rb
+      - .github/workflows/formula.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-26-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      HOMEBREW_NO_ANALYTICS: "1"
+      OMNESIS_RUNTIME_MODE: test
+      OMNESIS_TELEMETRY: "off"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          path: tap
+      - name: Read product version
+        id: version
+        run: |
+          version=$(sed -n 's/^  version "\([0-9.]*\)"$/\1/p' tap/Formula/omnesis.rb)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "number=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: omnesis-dev/Omnesis
+          ref: v${{ steps.version.outputs.number }}
+          path: product
+          persist-credentials: false
+          sparse-checkout: scripts/runtime
+      - name: Set up isolated Linuxbrew
+        if: runner.os == 'Linux'
+        run: |
+          prefix="$RUNNER_TEMP/linuxbrew"
+          git init -q "$prefix/Homebrew"
+          git -C "$prefix/Homebrew" remote add origin https://github.com/Homebrew/brew.git
+          git -C "$prefix/Homebrew" fetch --depth=1 origin 013bf00d550d9645bbbb3bc62071157d5069ec9f
+          git -C "$prefix/Homebrew" checkout -q --detach FETCH_HEAD
+          mkdir "$prefix/bin"
+          ln -s ../Homebrew/bin/brew "$prefix/bin/brew"
+          echo "$prefix/bin" >> "$GITHUB_PATH"
+      - name: Install, check version and pair isolated services
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: |
+          brew tap omnesis-dev/tap "$PWD/tap"
+          brew install --formula omnesis-dev/tap/omnesis
+          brew test omnesis-dev/tap/omnesis
+          cli="$(brew --prefix)/bin/omnesis"
+          "$(brew --prefix omnesis-dev/tap/omnesis)/libexec/bin/node" product/scripts/runtime/installed-smoke.mjs --cli "$cli" --version "$VERSION"

@@ -2,7 +2,14 @@
 
 This is the official Homebrew tap for [Omnesis](https://github.com/omnesis-dev/Omnesis). A tap is a Git repository where Homebrew finds installation instructions.
 
-**No packages are available in this tap yet.** For current installation options, see the [Omnesis installation guide](https://omnesis.dev/docs/install).
+Install on macOS or Linux with Homebrew, then run setup as your regular user.
+
+```sh
+brew install --formula omnesis-dev/tap/omnesis
+omnesis setup
+```
+
+Choose a gateway, a collector, or both on this machine. Run `omnesis update` to check for updates. See the [installation guide](https://omnesis.dev/docs/install) for other ways to install.
 
 ## Maintaining this tap
 
