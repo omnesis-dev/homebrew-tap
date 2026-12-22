@@ -1,28 +1,28 @@
 class Omnesis < Formula
   desc "Index and search a private library from your own computers"
   homepage "https://omnesis.dev"
-  version "0.10.0"
+  version "0.10.1"
   license "AGPL-3.0-or-later"
 
   on_macos do
     on_arm do
-      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.0/Omnesis-0.10.0-darwin-arm64.tar.gz"
-      sha256 "1bcad82ce4b79a568affc2a54d7d2ea80a101379c11fc733c0c63323b53a703b"
+      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.1/Omnesis-0.10.1-darwin-arm64.tar.gz"
+      sha256 "16df2d91d97c9a9331ad4f8c021d7fc3a77b07d5cd2a02a0a839b0a48c840a5c"
     end
     on_intel do
-      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.0/Omnesis-0.10.0-darwin-x64.tar.gz"
-      sha256 "bb9edc6d2dfc9e1e4a3bed10ba8834352d45abfd04ef4cb1bcfe9a178005703b"
+      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.1/Omnesis-0.10.1-darwin-x64.tar.gz"
+      sha256 "c76e2751ba3de3144400bda9c9c5ea3058528fb67d4c2982e40c7e9322b9f65b"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.0/Omnesis-0.10.0-linux-arm64.tar.gz"
-      sha256 "d2d8d43b66afb139c2ff7bdf1b992028007f5b7036178ac063f0221afbbf1b75"
+      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.1/Omnesis-0.10.1-linux-arm64.tar.gz"
+      sha256 "b23c543198e1f128ef130fd1020c9912ba623ea55ae064ce278e596d49a8b1ce"
     end
     on_intel do
-      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.0/Omnesis-0.10.0-linux-x64.tar.gz"
-      sha256 "804aa863d53aa5338296c22c243610fd30b31af346604bdd7ae327ae04050d15"
+      url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.1/Omnesis-0.10.1-linux-x64.tar.gz"
+      sha256 "d19780130b93f30e5226dcced6c773691b8e2140d8d53bb280b7e3a2411aeadf"
     end
   end
 
