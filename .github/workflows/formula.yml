@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - Formula/omnesis.rb
+      - Casks/omnesis.rb
       - .github/workflows/formula.yml
   workflow_dispatch:
 
@@ -61,3 +62,52 @@ jobs:
           brew test omnesis-dev/tap/omnesis
           cli="$(brew --prefix)/bin/omnesis"
           "$(brew --prefix omnesis-dev/tap/omnesis)/libexec/bin/node" product/scripts/runtime/installed-smoke.mjs --cli "$cli" --version "$VERSION"
+      - name: Verify the signed desktop installer and install the cask alongside the formula
+        if: runner.os == 'macOS' && hashFiles('tap/Casks/omnesis.rb') != ''
+        run: |
+          set -euo pipefail
+          name=omnesis-dev/tap/omnesis
+          case "$(uname -m)" in
+            arm64) arch=arm64 ;;
+            x86_64) arch=x64 ;;
+            *) exit 1 ;;
+          esac
+
+          # A headless-only release may leave the previous desktop cask in place.
+          metadata=$(brew info --cask --json=v2 "$name")
+          jq -e '.casks[0].auto_updates == true' <<<"$metadata" >/dev/null
+          version=$(jq -er '.casks[0].version' <<<"$metadata")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          base="https://github.com/omnesis-dev/Omnesis/releases/download/v$version"
+          file="Omnesis-$version-macos-$arch.dmg"
+          [[ "$(jq -er '.casks[0].url' <<<"$metadata")" == "$base/$file" ]]
+          digest=$(jq -er '.casks[0].sha256' <<<"$metadata")
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          curl -fsSL --max-time 90 --retry 2 "$base/SHA256SUMS.txt" | grep -Fx "$digest  desktop/$arch/$file"
+          brew fetch --cask "$name"
+          dmg=$(brew --cache --cask "$name")
+          codesign --verify --strict "$dmg"
+          xcrun stapler validate "$dmg"
+
+          app=/Applications/Omnesis.app
+          test ! -e "$app"
+          cli="$(brew --prefix)/bin/omnesis"
+          original=$(readlink "$cli")
+          brew install --cask "$name"
+          codesign --verify --deep --strict "$app"
+          xcrun stapler validate "$app"
+          spctl --assess --type execute --verbose=2 "$app"
+          for signed in "$dmg" "$app"; do
+            codesign -dv "$signed" 2>&1 | grep -Fx 'TeamIdentifier=68BFYTXMBS'
+          done
+          info="$app/Contents/Info.plist"
+          [[ "$(plutil -extract CFBundleIdentifier raw "$info")" == dev.omnesis.desktop ]]
+          [[ "$(plutil -extract CFBundleShortVersionString raw "$info")" == "$version" ]]
+          lipo "$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$info")" -verify_arch "$(uname -m)"
+
+          # Same token, independent installations. Never open the app or run setup.
+          [[ "$(readlink "$cli")" == "$original" ]]
+          brew uninstall --cask "$name"
+          test ! -e "$app"
+          [[ "$(readlink "$cli")" == "$original" ]]
+          brew test "$name"
