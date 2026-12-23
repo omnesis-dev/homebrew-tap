@@ -73,6 +73,8 @@ jobs:
             *) exit 1 ;;
           esac
 
+          # Reading metadata precedes install, so grant trust only to the reviewed cask.
+          brew trust --cask "$name"
           # A headless-only release may leave the previous desktop cask in place.
           metadata=$(brew info --cask --json=v2 "$name")
           jq -e '.casks[0].auto_updates == true' <<<"$metadata" >/dev/null
