@@ -1,11 +1,11 @@
 cask "omnesis" do
   arch arm: "arm64", intel: "x64"
 
-  version "0.10.5"
-  sha256 arm:   "da490bf8f3d741ed8a9a98d9f4bd68343e934c93434291dbd07e9d509517713f",
-         intel: "2be85185b80a77836813553263f2578536c657a7ba1167bbf9711a6293b70fef"
+  version "0.10.6"
+  sha256 arm:   "a9a6c004d1373a7523f97c760d82ddc280ce4417caf943dbff8dbc75ce929f18",
+         intel: "b20506d832701f05d3a86ff0428dccf4ddc8c928897b62ba44d13b14fcc6b7f4"
 
-  url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.5/Omnesis-#{version}-macos-#{arch}.dmg"
+  url "https://github.com/omnesis-dev/Omnesis/releases/download/v0.10.6/Omnesis-#{version}-macos-#{arch}.dmg"
   name "Omnesis"
   desc "Search your private library"
   homepage "https://omnesis.dev"
